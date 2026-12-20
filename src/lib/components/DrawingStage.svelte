@@ -92,6 +92,7 @@
       view.controlsHidden
         ? { around: false, height: false, distance: false }
         : paths,
+      view.controlsHidden,
     );
   });
 

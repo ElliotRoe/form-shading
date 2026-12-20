@@ -18,7 +18,9 @@ import type { LightPaths } from "$lib/state/ui.svelte";
 import {
   CAMERA_FOV,
   FRAME_DISTANCE,
+  frameForm,
   frameView,
+  type Framing,
   PATH_OVERSHOOT,
 } from "$lib/ui/framing";
 import { buildForm, CONE_TWIST, edgeLines, type FormMesh } from "./geometry";
@@ -256,14 +258,31 @@ export class Stage {
    * enough that the Light's whole dome (its paths and bulb) fits.
    */
   private frame(view: Rect) {
-    const distance = this.lastSettings?.light.distance ?? 6;
-    const f = frameView(view, distance);
+    const s = this.lastSettings;
+    const f =
+      this.bare && s
+        ? this.formFraming(view, s)
+        : frameView(view, s?.light.distance ?? 6);
     this.target.set(...f.target);
     if (this.controls) return;
     this.camera.position.set(...f.position);
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
   }
+
+  /** Hide controls' framing, kept until the view, form or Light changes. */
+  private formFraming(view: Rect, s: Settings): Framing {
+    const key = `${view.width}x${view.height}:${s.form}:${s.light.around}:${s.light.height}:${s.light.distance}`;
+    if (key !== this.formFramingKey) {
+      this.formFramingKey = key;
+      this.formFramingCache = frameForm(view, s.form, s.light);
+    }
+    return this.formFramingCache!;
+  }
+  private formFramingKey = "";
+  private formFramingCache: Framing | null = null;
+  /** Hide controls: framed on the form and its Cast shadow, not the Light. */
+  private bare = false;
 
   private formParts(form: Form): FormParts {
     const cached = this.parts.get(form);
@@ -393,17 +412,26 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  render(settings: Settings, panels: Panel[], paths: LightPaths = NO_PATHS) {
+  render(
+    settings: Settings,
+    panels: Panel[],
+    paths: LightPaths = NO_PATHS,
+    bare = false,
+  ) {
     this.lastSettings = settings;
     this.lastPanels = panels;
     this.shownPaths = paths;
+    this.bare = bare;
     this.redraw();
     // A farther Light or a resized view moves the camera, so what's laid
     // out over the drawing (the bulb, the labels) must be placed again.
     const view = panels[0]?.view;
-    const key = view
-      ? `${Math.max(FRAME_DISTANCE, settings.light.distance)}:${view.width}x${view.height}`
-      : "";
+    const l = settings.light;
+    const key = !view
+      ? ""
+      : bare
+        ? `bare:${view.width}x${view.height}:${settings.form}:${l.around}:${l.height}:${l.distance}`
+        : `${Math.max(FRAME_DISTANCE, l.distance)}:${view.width}x${view.height}`;
     if (key !== this.framingKey) {
       this.framingKey = key;
       this.onCameraChange();

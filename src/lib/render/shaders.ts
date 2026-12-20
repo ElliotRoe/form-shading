@@ -274,21 +274,6 @@ float techniqueInk(float tone, vec2 frag, vec2 d1, vec2 d2, vec2 d3) {
   else ink = blendInk(tone, frag);
   return onPaper(ink, frag);
 }
-
-// Thin lines along the form's guide lines, a pixel or so wide.
-float guideLine(float c) {
-  float x = abs(fract(c) - 0.5);
-  float w = fwidth(c);
-  return smoothstep(0.5 - w * 1.3, 0.5 - w * 0.2, x);
-}
-// The same for a coordinate that jumps by a whole number at a seam (an
-// angle around the form): its width is read from a copy shifted half a turn,
-// so the jump doesn't draw a line of its own.
-float guideLineWrapped(float c, float turn) {
-  float x = abs(fract(c) - 0.5);
-  float w = min(fwidth(c), fwidth(mod(c + 0.5 * turn, turn)));
-  return smoothstep(0.5 - w * 1.3, 0.5 - w * 0.2, x);
-}
 `;
 
 const LIGHTING = /* glsl */ `
@@ -428,8 +413,15 @@ void formGuides(vec3 p, vec3 n, out vec2 g1, out vec2 g2, out vec2 g3) {
 }
 `;
 
-/** World units between the drawn Guide lines. */
-const GUIDE_LINE_PERIOD = 0.2;
+/**
+ * The Sphere's drawn Guide lines: this many level rings and this many lines
+ * through the poles. The Cylinder and Cone match their spacing.
+ */
+const SPHERE_RINGS = 9;
+const ROUND_SPOKES = 12;
+/** In Overlay, how strong and how wide the Guide lines are drawn. */
+const OVERLAY_GUIDE_STRENGTH = 0.4;
+const OVERLAY_GUIDE_WIDTH = 0.65;
 
 /**
  * The Guide lines as drawn (the Guide lines and Overlay Display modes): each
@@ -438,39 +430,53 @@ const GUIDE_LINE_PERIOD = 0.2;
  * the poles on the Sphere); lines along the edges on flat faces. These
  * deliberately don't match the tilted lines the Follow form strokes run
  * along (formGuides), so students see the strokes describe the form rather
- * than trace the lines. Returns how much line covers the pixel, 0 to 1.
+ * than trace the lines. Returns how much line covers the pixel, 0 to 1;
+ * `k` scales the lines' width.
  */
 const DRAWN_GUIDES = /* glsl */ `
-const float GUIDE_PERIOD = ${f(GUIDE_LINE_PERIOD)};
 const float TAU = 6.2831853;
+const float PI = 3.14159265;
+const float RINGS = ${f(SPHERE_RINGS)};
+const float SPOKES = ${f(ROUND_SPOKES)};
 
-// Lines from a centre axis out (around the up axis), about GUIDE_PERIOD
-// apart where the form is r wide, and a whole number of them, so they
-// meet at the seam.
-float spokes(vec2 xz, float r) {
-  float count = max(8.0, floor(TAU * r / GUIDE_PERIOD + 0.5));
-  float a = atan(xz.y, xz.x) / TAU * count;
-  return guideLineWrapped(a, count);
+// A line wherever c is a whole number, k pixels or so wide.
+float gLine(float c, float k) {
+  float x = abs(fract(c) - 0.5);
+  float w = fwidth(c) * k;
+  return smoothstep(0.5 - w * 1.3, 0.5 - w * 0.2, x);
 }
 
-float drawnGuides(vec3 p, vec3 n) {
+// Lines out from the up axis, SPOKES of them, meeting at the seam. Their
+// width is read from a copy turned half a turn, so the seam doesn't draw a
+// line of its own.
+float spokes(vec2 xz, float k) {
+  float c = atan(xz.y, xz.x) / TAU * SPOKES;
+  float x = abs(fract(c) - 0.5);
+  float w = min(fwidth(c), fwidth(mod(c + 0.5 * SPOKES, SPOKES))) * k;
+  return smoothstep(0.5 - w * 1.3, 0.5 - w * 0.2, x);
+}
+
+float drawnGuides(vec3 p, vec3 n, float k) {
   float r = uFormSize.x;
+  // The rings' spacing on a unit Sphere, used for every form.
+  float period = PI / RINGS;
   if (uForm == 0) {
-    // Sphere: latitude rings level with the ground, longitude lines through
-    // the poles.
+    // Sphere: RINGS latitude rings level with the ground (the middle one
+    // the equator, none at the poles), and lines through the poles.
     vec3 q = normalize(p - vec3(0.0, r, 0.0));
-    float lat = guideLine(r * acos(clamp(q.y, -1.0, 1.0)) / GUIDE_PERIOD);
-    // Longitudes bunch up at the poles; fade them there so the cap stays
-    // readable.
-    float lon = spokes(q.xz, r) * smoothstep(0.995, 0.93, abs(q.y));
+    float lat = gLine(acos(clamp(q.y, -1.0, 1.0)) / PI * RINGS + 0.5, k);
+    // The lines through the poles bunch up there; fade them over the caps
+    // above the top ring and below the bottom one.
+    float cap = cos(PI / RINGS * 0.5);
+    float lon = spokes(q.xz, k) * smoothstep(cap, cap - 0.06, abs(q.y));
     return max(lat, lon);
   }
   bool side = (uForm == 2 && abs(n.y) < 0.5) || (uForm == 3 && n.y > -0.5 && n.y < 0.99);
   if (side) {
     // Cylinder and Cone sides: level rings, and lines straight up the
     // Cylinder or from the Cone's tip down to its base.
-    float rings = guideLine(p.y / GUIDE_PERIOD);
-    float lines = spokes(p.xz, r);
+    float rings = gLine(p.y / period, k);
+    float lines = spokes(p.xz, k);
     if (uForm == 3) {
       // Thin the Cone's lines toward the tip, where they crowd together.
       float h = uFormSize.y;
@@ -481,7 +487,7 @@ float drawnGuides(vec3 p, vec3 n) {
   if (abs(n.y) > 0.5 && uForm != 1) {
     // A round end: rings about its centre, and lines out from it.
     float rad = length(p.xz);
-    return max(guideLine(rad / GUIDE_PERIOD), spokes(p.xz, r) * smoothstep(0.05, 0.25, rad));
+    return max(gLine(rad / period, k), spokes(p.xz, k) * smoothstep(0.05, 0.25, rad));
   }
   // The Cube's faces: lines parallel to its edges.
   vec3 up = vec3(0.0, 1.0, 0.0);
@@ -492,7 +498,7 @@ float drawnGuides(vec3 p, vec3 n) {
     e2 = vec3(0.0, 0.0, 1.0);
   }
   e1 = normalize(e1);
-  return max(guideLine(dot(p, e1) / GUIDE_PERIOD), guideLine(dot(p, e2) / GUIDE_PERIOD));
+  return max(gLine(dot(p, e1) / period, k), gLine(dot(p, e2) / period, k));
 }
 `;
 
@@ -573,8 +579,10 @@ void main() {
   vec3 colour = mix(paper, inkColour(), ink);
 
   if (uDisplay != 0) {
-    float g = drawnGuides(vWorldPos, n);
-    colour = mix(colour, GUIDE, g * (uDisplay == 1 ? 0.9 : 0.6));
+    // Overlay: faint and thin, so the shading reads first.
+    bool overlay = uDisplay == 2;
+    float g = drawnGuides(vWorldPos, n, overlay ? ${f(OVERLAY_GUIDE_WIDTH)} : 1.0);
+    colour = mix(colour, GUIDE, g * (overlay ? ${f(OVERLAY_GUIDE_STRENGTH)} : 0.9));
   }
   gl_FragColor = vec4(colour, 1.0);
 }
