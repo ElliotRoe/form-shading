@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "form-shading",
+  "compatibility_date": "2026-12-20",
+  // The app is all static files: `bun run build` writes them to build/.
+  // Any address that isn't a file gets index.html, and the app routes it.
+  "assets": {
+    "directory": "./build",
+    "not_found_handling": "single-page-application",
+  },
+}
