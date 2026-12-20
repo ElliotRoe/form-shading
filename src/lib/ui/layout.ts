@@ -15,15 +15,29 @@ const CAPTION = 30;
 export const TOOLBAR_SPACE = 80;
 /** Space above the single Value scale, for its "Value scale" caption. */
 const SCALE_TOP = 26;
+/** With the controls hidden, a little paper kept above and below the drawing. */
+const BARE_EDGE = 12;
 
 export function layoutPanels(
   width: number,
   height: number,
   compare: boolean,
   technique: Technique,
+  /** Hide controls: no toolbar or Value scale, so the drawing fills it all. */
+  bare = false,
 ): LaidOutPanel[] {
-  const usable = height - TOOLBAR_SPACE;
+  const usable = height - (bare ? 0 : TOOLBAR_SPACE);
   if (width < 10 || usable < 10) return [];
+  if (!compare && bare) {
+    return [
+      {
+        technique,
+        cell: { x: 0, y: 0, width, height },
+        view: { x: 0, y: BARE_EDGE, width, height: height - 2 * BARE_EDGE },
+        scale: null,
+      },
+    ];
+  }
   if (!compare) {
     const scaleH = Math.round(Math.min(40, Math.max(26, height * 0.06)));
     const scaleW = Math.round(Math.min(380, width * 0.6));
@@ -50,21 +64,23 @@ export function layoutPanels(
   return TECHNIQUES.map((t, i) => {
     const cx = (i % cols) * cw;
     const cy = Math.floor(i / cols) * ch;
-    const scaleH = Math.round(Math.min(26, Math.max(16, ch * 0.06)));
+    const scaleH = bare ? 0 : Math.round(Math.min(26, Math.max(16, ch * 0.06)));
     const scaleW = Math.round(Math.min(220, cw * 0.62));
     const gap = 8;
     // Caption, then the cell's own Value scale, then the drawing.
-    const top = CAPTION + scaleH + gap;
+    const top = CAPTION + scaleH + (bare ? 0 : gap);
     return {
       technique: t,
       cell: { x: cx, y: cy, width: cw, height: ch },
       view: { x: cx, y: cy + top, width: cw, height: ch - top - gap },
-      scale: {
-        x: cx + Math.round((cw - scaleW) / 2),
-        y: cy + CAPTION,
-        width: scaleW,
-        height: scaleH,
-      },
+      scale: bare
+        ? null
+        : {
+            x: cx + Math.round((cw - scaleW) / 2),
+            y: cy + CAPTION,
+            width: scaleW,
+            height: scaleH,
+          },
     };
   });
 }

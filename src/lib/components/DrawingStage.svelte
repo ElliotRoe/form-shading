@@ -29,6 +29,7 @@
     lightPathsShown,
     showLightPaths,
     thumbnails,
+    view,
   } from "$lib/state/ui.svelte";
   import CanvasToolbar from "./CanvasToolbar.svelte";
 
@@ -41,7 +42,13 @@
   let failed = $state(false);
 
   const panels = $derived(
-    layoutPanels(width, height, settings.compare, settings.technique),
+    layoutPanels(
+      width,
+      height,
+      settings.compare,
+      settings.technique,
+      view.controlsHidden,
+    ),
   );
 
   onMount(() => {
@@ -60,6 +67,8 @@
     });
     ro.observe(container);
     return () => {
+      // Leaving the drawing (for About or Privacy) brings the controls back.
+      view.controlsHidden = false;
       clearTimeout(thumbs);
       ro.disconnect();
       stage?.dispose();
@@ -76,7 +85,14 @@
     // Read every setting so any change redraws.
     const snapshot = $state.snapshot(settings);
     stage.resize(width, height);
-    stage.render(snapshot, panels, lightPathsShown());
+    const paths = lightPathsShown();
+    stage.render(
+      snapshot,
+      panels,
+      view.controlsHidden
+        ? { around: false, height: false, distance: false }
+        : paths,
+    );
   });
 
   /**
@@ -114,14 +130,14 @@
   }
   const THUMBNAIL_SIZE = 60;
 
-  // The Rotate tool: dragging the drawing turns the view.
+  // Rotate view: dragging the drawing turns the view.
   let turning = $state(false);
 
   // --- The bulb -------------------------------------------------------------
 
   const bulbs = $derived.by(() => {
     void cameraTick;
-    if (!stage) return [];
+    if (!stage || view.controlsHidden) return [];
     const lp = lightPosition(settings.light);
     const hidden = stage.hiddenByForm(lp);
     return panels.map((p) => {
@@ -466,7 +482,7 @@
     {/if}
   {/each}
 
-  {#if missingNotes.length}
+  {#if missingNotes.length && !view.controlsHidden}
     <ul
       class="pointer-events-none absolute right-3 max-w-56 space-y-0.5 text-right text-xs text-ink-soft"
       style:top="{(panels[0]?.view.y ?? 0) + 4}px"
@@ -477,7 +493,7 @@
       {/each}
     </ul>
   {/if}
-  {#if labels.length}
+  {#if labels.length && !view.controlsHidden}
     <svg
       class="pointer-events-none absolute inset-0 h-full w-full"
       aria-hidden="true"
@@ -558,9 +574,56 @@
     {/if}
   {/each}
 
-  <div
-    class="@container pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-2 lg:px-16"
+  {#if !view.controlsHidden}
+    <div
+      class="@container pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-2 lg:px-16"
+    >
+      <CanvasToolbar />
+    </div>
+  {/if}
+
+  <button
+    type="button"
+    class="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-full border border-rule bg-panel/95 text-ink-soft shadow-sm hover:bg-accent-soft hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-flag aria-pressed:bg-accent aria-pressed:text-white"
+    aria-label={view.controlsHidden ? "Show controls" : "Hide controls"}
+    aria-pressed={view.controlsHidden}
+    title={view.controlsHidden
+      ? "Show controls (Esc)"
+      : "Hide controls: show only the drawing"}
+    onclick={() => (view.controlsHidden = !view.controlsHidden)}
   >
-    <CanvasToolbar />
-  </div>
+    <svg
+      viewBox="0 0 24 24"
+      class="size-5"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      {#if view.controlsHidden}
+        <path
+          d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-2.4 3.3M6.6 6.6A16 16 0 0 0 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"
+        />
+        <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        <path d="M3 3l18 18" />
+      {:else}
+        <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" />
+        <circle cx="12" cy="12" r="3" />
+      {/if}
+    </svg>
+  </button>
 </div>
+
+<svelte:window
+  onkeydown={(e) => {
+    // Escape brings the controls back, unless it's closing a dialog.
+    if (
+      e.key === "Escape" &&
+      view.controlsHidden &&
+      !document.querySelector("dialog[open]")
+    )
+      view.controlsHidden = false;
+  }}
+/>

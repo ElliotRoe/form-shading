@@ -21,13 +21,7 @@ import {
   frameView,
   PATH_OVERSHOOT,
 } from "$lib/ui/framing";
-import {
-  buildForm,
-  CONE_TWIST,
-  edgeLines,
-  lineScale,
-  type FormMesh,
-} from "./geometry";
+import { buildForm, CONE_TWIST, edgeLines, type FormMesh } from "./geometry";
 import {
   DISPLAY_INDEX,
   FORM_INDEX,
@@ -49,9 +43,6 @@ export const MARK_SCALE: Record<MarkSize, number> = {
   medium: 1,
   bold: 1.45,
 };
-
-/** World units between Guide lines. */
-const GUIDE_PERIOD = 0.2;
 
 /**
  * The Light path's colour: sky blue (#7cc4f5) at 80% over the paper, drawn
@@ -183,7 +174,6 @@ export class Stage {
       fragmentShader: formFragment,
       uniforms: {
         ...this.shared,
-        uGuideScale: { value: 1 },
         uSwatch: { value: 0 },
         uContactSize: { value: 1 },
         uForm: { value: 0 },
@@ -364,7 +354,6 @@ export class Stage {
     u.uStrength.value = lightStrength(s.light);
 
     const fu = this.formMaterial.uniforms;
-    fu.uGuideScale.value = lineScale(parts.mesh, GUIDE_PERIOD);
     fu.uForm.value = FORM_INDEX[s.form];
     fu.uFormSize.value.copy(FORM_SIZE[s.form]);
     // The Guide lines are tilted to the view, so they follow the camera.

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The toolbar floating over the bottom of the drawing: the Form picker,
-  // then the Rotate tool, Light labels and Compare view toggles.
+  // then the Rotate view, Light labels and Compare view toggles.
   import { FORM_NAMES, FORMS } from "$lib/domain/settings";
   import { settings } from "$lib/state/settings.svelte";
   import FormIcon from "./FormIcon.svelte";
@@ -51,11 +51,15 @@
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      <ellipse cx="12" cy="12" rx="9" ry="4" />
-      <path d="M12 3v18" opacity="0.5" />
-      <path d="M17.5 6.6l2.6.9-.7 2.6" />
+      <!-- A sphere with two curved arrows turning round it. -->
+      <circle cx="12" cy="12" r="4.2" />
+      <path d="M7.8 12a4.2 1.6 0 0 0 8.4 0" opacity="0.5" />
+      <path d="M4.2 9.2A8.5 8.5 0 0 1 18.4 6.4" />
+      <path d="M18.6 3.6l-.2 2.8-2.8-.3" />
+      <path d="M19.8 14.8A8.5 8.5 0 0 1 5.6 17.6" />
+      <path d="M5.4 20.4l.2-2.8 2.8.3" />
     </svg>
-    <span class={name}>Rotate tool</span>
+    <span class={name}>Rotate view</span>
   </label>
 
   <label class={item}>

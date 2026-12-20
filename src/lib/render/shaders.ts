@@ -281,6 +281,14 @@ float guideLine(float c) {
   float w = fwidth(c);
   return smoothstep(0.5 - w * 1.3, 0.5 - w * 0.2, x);
 }
+// The same for a coordinate that jumps by a whole number at a seam (an
+// angle around the form): its width is read from a copy shifted half a turn,
+// so the jump doesn't draw a line of its own.
+float guideLineWrapped(float c, float turn) {
+  float x = abs(fract(c) - 0.5);
+  float w = min(fwidth(c), fwidth(mod(c + 0.5 * turn, turn)));
+  return smoothstep(0.5 - w * 1.3, 0.5 - w * 0.2, x);
+}
 `;
 
 const LIGHTING = /* glsl */ `
@@ -420,6 +428,74 @@ void formGuides(vec3 p, vec3 n, out vec2 g1, out vec2 g2, out vec2 g3) {
 }
 `;
 
+/** World units between the drawn Guide lines. */
+const GUIDE_LINE_PERIOD = 0.2;
+
+/**
+ * The Guide lines as drawn (the Guide lines and Overlay Display modes): each
+ * form's true surface lines, upright, with no tilt (docs/adr/0001). Level
+ * rings and lines straight up and down (from the tip on the Cone, through
+ * the poles on the Sphere); lines along the edges on flat faces. These
+ * deliberately don't match the tilted lines the Follow form strokes run
+ * along (formGuides), so students see the strokes describe the form rather
+ * than trace the lines. Returns how much line covers the pixel, 0 to 1.
+ */
+const DRAWN_GUIDES = /* glsl */ `
+const float GUIDE_PERIOD = ${f(GUIDE_LINE_PERIOD)};
+const float TAU = 6.2831853;
+
+// Lines from a centre axis out (around the up axis), about GUIDE_PERIOD
+// apart where the form is r wide, and a whole number of them, so they
+// meet at the seam.
+float spokes(vec2 xz, float r) {
+  float count = max(8.0, floor(TAU * r / GUIDE_PERIOD + 0.5));
+  float a = atan(xz.y, xz.x) / TAU * count;
+  return guideLineWrapped(a, count);
+}
+
+float drawnGuides(vec3 p, vec3 n) {
+  float r = uFormSize.x;
+  if (uForm == 0) {
+    // Sphere: latitude rings level with the ground, longitude lines through
+    // the poles.
+    vec3 q = normalize(p - vec3(0.0, r, 0.0));
+    float lat = guideLine(r * acos(clamp(q.y, -1.0, 1.0)) / GUIDE_PERIOD);
+    // Longitudes bunch up at the poles; fade them there so the cap stays
+    // readable.
+    float lon = spokes(q.xz, r) * smoothstep(0.995, 0.93, abs(q.y));
+    return max(lat, lon);
+  }
+  bool side = (uForm == 2 && abs(n.y) < 0.5) || (uForm == 3 && n.y > -0.5 && n.y < 0.99);
+  if (side) {
+    // Cylinder and Cone sides: level rings, and lines straight up the
+    // Cylinder or from the Cone's tip down to its base.
+    float rings = guideLine(p.y / GUIDE_PERIOD);
+    float lines = spokes(p.xz, r);
+    if (uForm == 3) {
+      // Thin the Cone's lines toward the tip, where they crowd together.
+      float h = uFormSize.y;
+      lines *= smoothstep(0.92 * h, 0.75 * h, p.y);
+    }
+    return max(rings, lines);
+  }
+  if (abs(n.y) > 0.5 && uForm != 1) {
+    // A round end: rings about its centre, and lines out from it.
+    float rad = length(p.xz);
+    return max(guideLine(rad / GUIDE_PERIOD), spokes(p.xz, r) * smoothstep(0.05, 0.25, rad));
+  }
+  // The Cube's faces: lines parallel to its edges.
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 e1 = cross(up, n);
+  vec3 e2 = up;
+  if (dot(e1, e1) < 0.01) {
+    e1 = vec3(1.0, 0.0, 0.0);
+    e2 = vec3(0.0, 0.0, 1.0);
+  }
+  e1 = normalize(e1);
+  return max(guideLine(dot(p, e1) / GUIDE_PERIOD), guideLine(dot(p, e2) / GUIDE_PERIOD));
+}
+`;
+
 export const formVertex = /* glsl */ `
 varying vec3 vWorldPos;
 varying vec3 vNormal;
@@ -437,7 +513,7 @@ export const formFragment = /* glsl */ `
 ${CHUNKS}
 ${LIGHTING}
 ${GUIDES}
-uniform float uGuideScale;
+${DRAWN_GUIDES}
 uniform float uSwatch;
 uniform float uContactSize;
 
@@ -486,8 +562,8 @@ void main() {
   formGuides(vWorldPos, n, g1, g2, g3);
 
   if (uStraight < 0.5) {
-    // The strokes run along the same tilted Guide lines the Guide lines
-    // mode draws, as they appear on screen.
+    // The strokes run along the form's tilted stroke lines, as they appear
+    // on screen. (The drawn Guide lines are upright; see drawnGuides.)
     d1 = lineDirection(g1.x, STRAIGHT_2);
     d2 = lineDirection(g2.x, STRAIGHT_1);
     d3 = lineDirection(g3.x, STRAIGHT_3);
@@ -497,7 +573,7 @@ void main() {
   vec3 colour = mix(paper, inkColour(), ink);
 
   if (uDisplay != 0) {
-    float g = max(guideLine(g1.x * uGuideScale), guideLine(g2.x * uGuideScale));
+    float g = drawnGuides(vWorldPos, n);
     colour = mix(colour, GUIDE, g * (uDisplay == 1 ? 0.9 : 0.6));
   }
   gl_FragColor = vec4(colour, 1.0);
