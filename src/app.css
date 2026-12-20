@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+
+  --color-ink: #26262b;
+  --color-ink-soft: #5b5b63;
+  --color-paper: #f4f1ea;
+  --color-panel: #ffffff;
+  --color-rule: #dcd7cb;
+  --color-accent: #2f5fb3;
+  --color-accent-soft: #e4ecf8;
+  --color-flag: #c2410c;
+}
+
+html {
+  background: var(--color-paper);
+}
+
+body {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tailwind 4 resets buttons to the default arrow; everything clickable gets
+   the pointer back. */
+@layer base {
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  summary,
+  label[for],
+  label:has(input[type="radio"], input[type="checkbox"]),
+  select,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"],
+  label:has(input:disabled) {
+    cursor: not-allowed;
+  }
+}
+
+/* Projector-friendly focus ring: thick and high contrast. */
+:focus-visible {
+  outline: 3px solid var(--color-flag);
+  outline-offset: 2px;
+}

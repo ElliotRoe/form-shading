@@ -1,0 +1,25 @@
+node_modules
+out
+dist
+build
+.svelte-kit/
+test-results
+playwright-report
+*.local
+
+# dotenv environment variable files
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# Finder (MacOS) folder config
+.DS_Store
+
+# Agent worktrees, checked out inside the project
+.claude/worktrees/
+
+
+# Specs and tickets, kept out of the repo
+.scratch/
