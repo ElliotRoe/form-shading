@@ -28,7 +28,9 @@
   <legend
     class={[
       "text-xs font-semibold tracking-wide text-ink-soft uppercase",
-      inline ? "float-left w-16 shrink-0 leading-tight" : "mb-1.5",
+      inline
+        ? "float-left w-16 shrink-0 leading-tight"
+        : "mb-(--panel-label-gap)",
     ]}
   >
     {label}

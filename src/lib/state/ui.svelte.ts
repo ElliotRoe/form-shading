@@ -1,8 +1,15 @@
 // What the page shows for the moment, not remembered between visits: which
-// Light paths are on show, and the technique thumbnails once drawn.
+// Light paths are on show, whether the controls are hidden, and the technique
+// thumbnails once drawn.
 
 import { strokeSwatch } from "$lib/ui/strokeSwatches";
 import type { StrokeDirection, Technique } from "$lib/domain/settings";
+
+/**
+ * Hide controls: everything but the drawing is hidden (the header stays).
+ * Not saved, so a reload starts with the controls showing.
+ */
+export const view = $state({ controlsHidden: false });
 
 /** A Light path: the way the Light moves as one of its sliders changes. */
 export type LightPath = "around" | "height" | "distance";

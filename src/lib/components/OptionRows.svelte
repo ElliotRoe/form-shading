@@ -28,7 +28,7 @@
 
 <fieldset class="min-w-0" {disabled}>
   <legend
-    class="mb-1.5 text-xs font-semibold tracking-wide text-ink-soft uppercase"
+    class="mb-(--panel-label-gap) text-xs font-semibold tracking-wide text-ink-soft uppercase"
   >
     {label}
   </legend>

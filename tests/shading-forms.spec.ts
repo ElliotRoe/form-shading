@@ -65,16 +65,16 @@ test("the Form picker and the drawing toggles sit on the canvas toolbar", async 
     await expect(toolbar.getByRole("radio", { name })).toBeVisible();
     await expect(panel.getByRole("radio", { name })).toHaveCount(0);
   }
-  for (const name of ["Rotate tool", "Light labels", "Compare view"]) {
+  for (const name of ["Rotate view", "Light labels", "Compare view"]) {
     await expect(toolbar.getByRole("checkbox", { name })).toBeAttached();
     await expect(panel.getByRole("checkbox", { name })).toHaveCount(0);
   }
-  // The Rotate tool turns the drawing into something to grab.
+  // Rotate view turns the drawing into something to grab.
   const canvas = page.locator("canvas");
   await expect(canvas).not.toHaveClass(/cursor-grab/);
-  await toolbar.getByRole("checkbox", { name: "Rotate tool" }).check();
+  await toolbar.getByRole("checkbox", { name: "Rotate view" }).check();
   await expect(
-    toolbar.getByRole("checkbox", { name: "Rotate tool" }),
+    toolbar.getByRole("checkbox", { name: "Rotate view" }),
   ).toBeChecked();
   await expect(canvas).toHaveClass(/cursor-grab/);
   // Compare view has no Light labels.
@@ -82,6 +82,70 @@ test("the Form picker and the drawing toggles sit on the canvas toolbar", async 
   await expect(
     toolbar.getByRole("checkbox", { name: "Light labels" }),
   ).toBeDisabled();
+});
+
+test("Hide controls leaves only the drawing, and Escape brings them back", async ({
+  page,
+}) => {
+  await page.getByRole("checkbox", { name: "Light labels" }).check();
+  const labels = page.getByRole("list", { name: "Light labels" });
+  await expect(labels).toBeVisible();
+  const canvas = page.locator("canvas");
+  const before = (await canvas.boundingBox())!;
+  const panel = page.getByRole("complementary", { name: "Drawing settings" });
+  const toolbar = page.getByRole("toolbar", { name: "Drawing tools" });
+  const bulb = page.getByRole("button", { name: /^Light:/ });
+  const hide = page.getByRole("button", { name: "Hide controls" });
+  await expect(hide).toHaveAttribute("aria-pressed", "false");
+
+  const hiddenState = async () => {
+    await expect(panel).toBeHidden();
+    await expect(toolbar).toBeHidden();
+    await expect(bulb).toHaveCount(0);
+    await expect(labels).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Help" })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Shading Forms" }),
+    ).toBeVisible();
+    const show = page.getByRole("button", { name: "Show controls" });
+    await expect(show).toHaveAttribute("aria-pressed", "true");
+    // The drawing grows into the space the side panel left.
+    const after = (await canvas.boundingBox())!;
+    expect(after.width).toBeGreaterThan(before.width + 200);
+    return show;
+  };
+  const shownState = async () => {
+    await expect(panel).toBeVisible();
+    await expect(toolbar).toBeVisible();
+    await expect(bulb).toBeVisible();
+    // Light labels come back on, as they were.
+    await expect(labels).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", { name: "Light labels" }),
+    ).toBeChecked();
+    await expect(hide).toHaveAttribute("aria-pressed", "false");
+  };
+
+  // The button toggles both ways.
+  await hide.click();
+  const show = await hiddenState();
+  await show.click();
+  await shownState();
+
+  // Escape brings the controls back too.
+  await hide.click();
+  await hiddenState();
+  await page.keyboard.press("Escape");
+  await shownState();
+
+  // It isn't remembered: a reload starts with the controls showing.
+  await hide.click();
+  await hiddenState();
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Hide controls" }),
+  ).toBeVisible();
 });
 
 test("a Light path shows exactly while a Light slider is in use", async ({
@@ -245,7 +309,7 @@ test("Light labels ride smoothly with the form as the view turns", async ({
   page,
 }) => {
   await page.getByRole("checkbox", { name: "Light labels" }).check();
-  await page.getByLabel("Rotate tool").check();
+  await page.getByLabel("Rotate view").check();
   let last = await settledLabels(page);
   const canvas = page.locator("canvas");
   const box = (await canvas.boundingBox())!;

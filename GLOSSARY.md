@@ -46,11 +46,11 @@ _Avoid_: Blend, smudging, smooth shading
 Loose overlapping scribbles. Named on the class handouts but not offered in the app.
 
 **Stroke direction**:
-Which way hatching strokes run: Follow form (curving along the form's guide lines) or Straight (one fixed angle across the whole form, as on the pen and ink handout).
+Which way hatching strokes run: Follow form (wrapping around the form diagonally) or Straight (one fixed angle across the whole form, as on the pen and ink handout).
 _Avoid_: Line angle, orientation
 
 **Guide lines**:
-The lines drawn on a form's surface that hatching strokes follow when the Stroke direction is Follow form. They wrap the form but run diagonally as the viewer sees it, so crossing sets make diamonds, not squares.
+The lines drawn on a form's surface to show its 3D shape: rings level with the ground and lines running straight up and down (from the tip to the base on the Cone, along the face edges on the Cube). Follow form strokes wrap the form the same way but run diagonally, so they do not trace the Guide lines; students learn the form, not a pattern to copy.
 _Avoid_: Wireframe, mesh, grid, contour lines
 
 **Outline**:
@@ -144,9 +144,13 @@ An optional layer that points to and names each Light zone on the drawing: the f
 What is drawn on the form: Shaded (the finished drawing), Guide lines (only the guide lines) or Overlay (faint guide lines over the shading).
 _Avoid_: View mode, render mode
 
-**Rotate tool**:
-A tool that, while selected, lets students drag the drawing to turn the view around the form.
-_Avoid_: Rotate view, orbit, camera mode
+**Rotate view**:
+A toggle that, while on, lets students drag the drawing to turn the view around the form. Its icon is a form with arrows turning around it, unlike the Around icon for the Light.
+_Avoid_: Rotate tool, orbit, camera mode
+
+**Hide controls**:
+The eye button at the top right that hides every menu, the Light's bulb and labels, leaving only the drawing in the chosen Display mode, so students can study or draw from it. Pressing it again, or Escape, brings them back.
+_Avoid_: Focus mode, presentation mode, fullscreen, clean view
 
 **Compare view**:
 All four shading techniques side by side, showing the same form under the same Light.

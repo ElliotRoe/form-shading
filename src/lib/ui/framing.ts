@@ -7,7 +7,9 @@
 // Plain maths, free of three.js, so the e2e tests can project points the same
 // way.
 
-import { fixedCameraPosition, type Vec3 } from "../domain/light";
+import { CONE, CUBE, CYLINDER, SPHERE } from "../domain/forms";
+import { fixedCameraPosition, lightPosition, type Vec3 } from "../domain/light";
+import type { Form, Light } from "../domain/settings";
 
 /** The camera's vertical field of view, in degrees. */
 export const CAMERA_FOV = 24;
@@ -171,4 +173,144 @@ export function projectInView(
     x: ((x + 1) / 2) * view.width,
     y: ((1 - y) / 2) * view.height,
   };
+}
+
+// --- With the controls hidden ----------------------------------------------
+
+/** Clear space around the form and its shadow, as a share of the view. */
+const BARE_MARGIN = 0.08;
+/**
+ * How far past the form's edge the Cast shadow is kept in frame. A low Light
+ * throws it much further, but it is faint by then (CAST_SHADOW_FADE).
+ */
+const SHADOW_REACH = 3.2;
+
+/** Points around the outside of a form, to frame it by. */
+function formHull(form: Form): Vec3[] {
+  const pts: Vec3[] = [];
+  const ring = (y: number, r: number, n = 24) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      pts.push([r * Math.cos(a), y, r * Math.sin(a)]);
+    }
+  };
+  if (form === "sphere") {
+    const r = SPHERE.radius;
+    for (let h = -80; h <= 80; h += 20)
+      ring(r + r * Math.sin(h * DEG), r * Math.cos(h * DEG));
+    pts.push([0, 2 * r, 0], [0, 0, 0]);
+  } else if (form === "cube") {
+    const s = CUBE.side / 2;
+    for (const x of [-s, s])
+      for (const z of [-s, s])
+        for (const y of [0, CUBE.side]) pts.push([x, y, z]);
+  } else if (form === "cylinder") {
+    ring(0, CYLINDER.radius);
+    ring(CYLINDER.height, CYLINDER.radius);
+  } else {
+    ring(0, CONE.radius);
+    pts.push([0, CONE.height, 0]);
+  }
+  return pts;
+}
+
+/**
+ * The form and where its Cast shadow falls on the ground: each hull point
+ * pushed away from the Light down to the ground, kept within SHADOW_REACH of
+ * the form.
+ */
+export function formAndShadow(form: Form, light: Light): Vec3[] {
+  const hull = formHull(form);
+  const l = lightPosition(light);
+  const edge = Math.max(...hull.map((p) => Math.hypot(p[0], p[2])));
+  const reach = edge + SHADOW_REACH;
+  const out: Vec3[] = [...hull];
+  for (const p of hull) {
+    let x: number;
+    let z: number;
+    if (p[1] < l[1] - 1e-3) {
+      const k = l[1] / (l[1] - p[1]);
+      x = l[0] + (p[0] - l[0]) * k;
+      z = l[2] + (p[2] - l[2]) * k;
+    } else {
+      // At or above the Light: the shadow runs off along the ground.
+      x = p[0] + (p[0] - l[0]) * 100;
+      z = p[2] + (p[2] - l[2]) * 100;
+    }
+    const d = Math.hypot(x, z);
+    if (d > reach) {
+      x *= reach / d;
+      z *= reach / d;
+    }
+    out.push([x, 0, z]);
+  }
+  return out;
+}
+
+/**
+ * Hide controls: the fixed view's direction, framed tightly on the form and
+ * its Cast shadow (no room kept for the Light, whose bulb and paths are
+ * hidden), centred on them with a comfortable margin.
+ */
+export function frameForm(
+  view: { width: number; height: number },
+  form: Form,
+  light: Light,
+): Framing {
+  const pts = formAndShadow(form, light);
+  const t = Math.tan((CAMERA_FOV / 2) * DEG);
+  const aspect = view.width / Math.max(1, view.height);
+  const limit = 1 - 2 * BARE_MARGIN;
+  const eyeFor = (target: Vec3, d: number): Vec3 => [
+    target[0] + BASIS.z[0] * d,
+    target[1] + BASIS.z[1] * d,
+    target[2] + BASIS.z[2] * d,
+  ];
+  const extent = (target: Vec3, d: number) => {
+    const eye = eyeFor(target, d);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of pts) {
+      const [x, y] = ndc(p, eye, t, aspect);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+    return { x0, x1, y0, y1 };
+  };
+  const fits = (target: Vec3, d: number) => {
+    const e = extent(target, d);
+    return e.x0 >= -limit && e.x1 <= limit && e.y0 >= -limit && e.y1 <= limit;
+  };
+  // Start aimed at the middle of the points, then twice: back off just far
+  // enough, and re-centre on what's seen.
+  const target: Vec3 = [0, 0, 0];
+  for (const p of pts)
+    for (let i = 0; i < 3; i++) target[i] += p[i] / pts.length;
+  let d = 10;
+  for (let pass = 0; pass < 3; pass++) {
+    let lo = 0.5;
+    let hi = 300;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(target, mid)) hi = mid;
+      else lo = mid;
+    }
+    d = hi;
+    const e = extent(target, d);
+    const cx = ((e.x0 + e.x1) / 2) * d * t * aspect;
+    const cy = ((e.y0 + e.y1) / 2) * d * t;
+    for (let i = 0; i < 3; i++) target[i] += BASIS.x[i] * cx + BASIS.y[i] * cy;
+  }
+  let lo = 0.5;
+  let hi = 300;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(target, mid)) hi = mid;
+    else lo = mid;
+  }
+  return { target, position: eyeFor(target, hi) };
 }

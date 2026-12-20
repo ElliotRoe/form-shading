@@ -28,7 +28,7 @@
   const preset = $derived(matchingPreset(settings.light));
 </script>
 
-<div class="flex flex-col gap-3.5 [@media(max-height:740px)]:gap-2.5">
+<div class="flex flex-col gap-(--panel-gap) lg:shrink-0 lg:grow">
   <OptionRows
     label="Shading technique"
     options={TECHNIQUES}
@@ -67,7 +67,7 @@
   />
 
   <section
-    class="-mx-1 flex flex-col gap-2 rounded-xl border border-rule bg-paper/50 p-2.5"
+    class="-mx-1 flex flex-col gap-(--panel-label-gap) rounded-xl border border-rule bg-paper/50 p-(--panel-card-pad)"
     aria-labelledby="light-heading"
   >
     <h2
@@ -106,7 +106,7 @@
         </button>
       {/each}
     </div>
-    <div class="flex flex-col gap-0.5">
+    <div class="flex flex-col gap-(--panel-row-gap)">
       <LightSlider
         label="Around"
         term="azimuth"
@@ -151,7 +151,7 @@
     </div>
   </section>
 
-  <div class="border-t border-rule pt-3">
+  <div class="mt-auto border-t border-rule pt-3">
     <SiteCredit />
   </div>
 </div>

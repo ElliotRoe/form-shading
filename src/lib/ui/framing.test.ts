@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { lightPosition, type Vec3 } from "../domain/light";
-import { LIGHT_LIMITS, LIGHT_PRESET_VALUES } from "../domain/settings";
+import { FORMS, LIGHT_LIMITS, LIGHT_PRESET_VALUES } from "../domain/settings";
 import { layoutPanels } from "./layout";
 import {
   FRAME_DISTANCE,
   frameView,
   PATH_OVERSHOOT,
   projectInView,
+  formAndShadow,
+  frameForm,
 } from "./framing";
 
 // Canvas sizes: a Chromebook (1366×768 and 1280×720 screens, less the side
@@ -81,5 +83,35 @@ describe("the framing", () => {
     const size = (f: typeof near) =>
       projectInView([0, 0, 0], view, f).y - projectInView([0, 2, 0], view, f).y;
     expect(size(far)).toBeLessThan(size(near) * 0.7);
+  });
+});
+
+describe("the framing with the controls hidden", () => {
+  const view = { width: 1366, height: 696 };
+  for (const form of FORMS)
+    for (const [name, light] of Object.entries(LIGHT_PRESET_VALUES))
+      it(`keeps the ${form} and its Cast shadow in view, much bigger (${name})`, () => {
+        const f = frameForm(view, form, light);
+        for (const p of formAndShadow(form, light)) {
+          const at = projectInView(p, view, f);
+          expect(at.x).toBeGreaterThanOrEqual(0);
+          expect(at.x).toBeLessThanOrEqual(view.width);
+          expect(at.y).toBeGreaterThanOrEqual(0);
+          expect(at.y).toBeLessThanOrEqual(view.height);
+        }
+        const size = (g: typeof f) =>
+          projectInView([0, 0, 0], view, g).y -
+          projectInView([0, 1.7, 0], view, g).y;
+        expect(size(f)).toBeGreaterThan(size(frameView(view, 6)) * 1.8);
+      });
+
+  it("keeps a low Light's long shadow in view", () => {
+    const light = { around: 90, height: 0, distance: 12, brightness: 80 };
+    const f = frameForm(view, "cylinder", light);
+    for (const p of formAndShadow("cylinder", light)) {
+      const at = projectInView(p, view, f);
+      expect(at.x).toBeGreaterThanOrEqual(0);
+      expect(at.x).toBeLessThanOrEqual(view.width);
+    }
   });
 });

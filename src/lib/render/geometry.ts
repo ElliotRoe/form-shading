@@ -96,16 +96,6 @@ export function buildForm(form: Form): FormMesh {
 }
 
 /**
- * Lines per world unit for a stroke period. Around a wrapping form the count
- * is rounded so the strokes meet at the seam.
- */
-export function lineScale(mesh: FormMesh, period: number): number {
-  if (mesh.wrap === null) return 1 / period;
-  const count = Math.max(4, Math.round(mesh.wrap / period));
-  return count / mesh.wrap;
-}
-
-/**
  * The folds of a mesh sharper than `angle` degrees, as one band per edge for
  * the edge shader (edgeVertex in shaders.ts): each carries its two ends and
  * the normals of the two faces that meet there. Ends are pushed out from
